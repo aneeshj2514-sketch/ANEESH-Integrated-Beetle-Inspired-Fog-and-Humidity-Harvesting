@@ -2,8 +2,10 @@
 export const saturationPa = T => 610.94*Math.exp(17.625*T/(T+243.04));
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const dewPoint=(T,rh)=>{if(rh<=0)return -Infinity;const g=Math.log(rh/100)+17.625*T/(243.04+T);return 243.04*g/(17.625-g);};
+// Illustrative isotherm/kinetic parameters, not fitted measurement data.
+export const SORBENTS={silica:{name:'Silica gel',capacity:.34,k:0,temperature:.018,adsorption:2600,desorption:1500,heat:2.45e6},zeolite:{name:'Zeolite',capacity:.30,k:12,temperature:.008,adsorption:3100,desorption:4200,heat:3.8e6},alumina:{name:'Activated alumina',capacity:.33,k:1.5,temperature:.024,adsorption:3400,desorption:2100,heat:2.8e6}};
 export class HumidityEngine {
- constructor(){this.reset(35,85);}
+ constructor(material="silica"){this.material=material;this.reset(35,85);}
  reset(T=35,rh=85){this.time=0;this.gelT=T;this.condT=T;this.loading=.06;this.vapor=0;this.liquid=0;this.tank=0;this.ambientAdsorbed=0;this.desorbed=0;this.condensed=0;this.vented=0;this.solarPower=0;this.radiativePower=0;this.condensationPower=0;this.partial=0;this.eq=0;this.phase='adsorption';this.hour=6;this.solar=0;this.cycleMode='auto';this.initialWater=3*this.loading;this.lastCondensation=0;this.lastDesorption=0;this.assistHeatRemoved=0;this.coolingMode='assisted';}
  step(dt,weather,cycleMode='auto'){
   if(!(dt>0))return;
@@ -12,7 +14,7 @@ export class HumidityEngine {
   const dayFactor=cycleMode==='day'?1:cycleMode==='night'?0:Math.max(0,Math.sin(Math.PI*(this.hour-6)/12));
   this.solar=weather.solar*dayFactor;
   const ambient=weather.temperature, RH=clamp(weather.rh/100,0,1), massGel=3, volume=1.6;
-  const gelCapacity=17000,condCapacity=11500,latent=2.45e6;
+  const m=SORBENTS[this.material];const gelCapacity=17000,condCapacity=11500,latent=2.45e6;
   // Heating and passive heat exchange. A radiative panel must exchange with sky AND ambient.
   this.solarPower=this.solar*2.45*.75;
   const skyK=Math.max(170,ambient+273.15-(8+7*(1-RH)));
@@ -22,10 +24,13 @@ export class HumidityEngine {
   // Open vents for adsorption, closed for regeneration; use temperature as switching signal.
   const regenerate=this.solar>130 && this.gelT>ambient+4;
   this.phase=regenerate?'regeneration':'adsorption';
-  this.eq=clamp(.34*RH*Math.exp(-.018*(this.gelT-25)),0,.34);
+  const chamberRH=clamp(this.vapor*461.5*((this.gelT+this.condT)/2+273.15)/volume/saturationPa(this.gelT),0,1);
+  const activity=regenerate?chamberRH:RH;
+  const uptake=m.k===0?activity:activity*(1+m.k)/(1+m.k*activity);
+  this.eq=clamp(m.capacity*uptake*Math.exp(-m.temperature*(this.gelT-25)),0,m.capacity);
   // Sorption isotherm with kinetic relaxation. During regeneration, vapour cannot be
   // taken from the sealed chamber as if it were an infinite atmospheric reservoir.
-  let dq=clamp((this.eq-this.loading)*dt/(regenerate?1500:2600),-this.loading,.34-this.loading);
+  let dq=clamp((this.eq-this.loading)*dt/(regenerate?m.desorption:m.adsorption),-this.loading,m.capacity-this.loading);
   if(regenerate && dq>0)dq=0;
   if(!regenerate && dq<0)dq=0;
   const change=dq*massGel;
@@ -34,7 +39,7 @@ export class HumidityEngine {
   if(change>0)this.ambientAdsorbed+=change;
   if(change<0){this.vapor-=change;this.desorbed-=change;this.lastDesorption=-change/dt;}
   // Desorption consumes heat; adsorption releases heat.
-  const sorptionHeat=change*latent;
+  const sorptionHeat=change*m.heat;
   this.gelT+=((this.solarPower+14*(ambient-this.gelT)-coupling)*dt+sorptionHeat)/gelCapacity;
   // Chamber contains desorbed vapour only, plus explicitly modelled ambient infiltration.
   // Open vents allow the chamber to equilibrate with ambient vapour pressure.

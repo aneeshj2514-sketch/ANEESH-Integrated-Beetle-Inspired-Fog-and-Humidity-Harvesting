@@ -6,3 +6,7 @@ test('wind direction changes capture',()=>assert.ok(fogFluxKgS({...DEFAULT,direc
 test('rainfall independent of fog',()=>assert.ok(rainFluxKgS({...DEFAULT,fog:0,rain:10})>0));
 test('critical sliding radius decreases with slope',()=>assert.ok(criticalRadius(40,15)<criticalRadius(5,15)));
 test('water compartments conserve mass',()=>{const e=new WaterEngine();for(let i=0;i<2000;i++)e.step(.1,{...DEFAULT,rain:14});assert.ok(Math.abs(e.balance)<1e-8);assert.ok(e.tankL>0);});
+import {PHIL,PHOB} from '../src/data/constants.js';
+import {HumidityEngine,SORBENTS} from '../../mode2/src/HumidityEngine.js';
+test('all nine coating pairs conserve mass and give finite yields',()=>{const yields=[];for(const phil of PHIL)for(const phob of PHOB){const e=new WaterEngine();for(let i=0;i<600;i++)e.step(1,{...DEFAULT,phil,phob});assert.ok(Math.abs(e.balance)<1e-8);assert.ok(Number.isFinite(e.tankL));yields.push(e.tankL);}assert.equal(new Set(yields).size,9);});
+test('all sorbents conserve water and produce distinct predictions',()=>{const yields=[];for(const material of Object.keys(SORBENTS)){const e=new HumidityEngine(material);for(let i=0;i<7200;i++)e.step(2,{temperature:35,rh:85,wind:2.5,solar:700});assert.ok(Math.abs(e.balance)<1e-8);assert.ok(Number.isFinite(e.tank));yields.push(e.tank);}assert.equal(new Set(yields).size,3);});

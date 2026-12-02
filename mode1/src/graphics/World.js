@@ -18,7 +18,7 @@ export class World{
    this.add(new THREE.CylinderGeometry(.085,.09,.07,24),dark,this.root,[x,-.65,z]);
  }
  this.pivot=new THREE.Group();this.pivot.position.y=1.25;this.root.add(this.pivot);
- this.add(new THREE.BoxGeometry(3.08,.11,3.08),frame,this.pivot,[0,-.075,0]);this.add(new THREE.BoxGeometry(3,.015,3),physical(0x123640,.24,.24),this.pivot,[0,-.011,0]);
+ this.add(new THREE.BoxGeometry(3.08,.11,3.08),frame,this.pivot,[0,-.075,0]);this.substrate=this.add(new THREE.BoxGeometry(3,.015,3),physical(0x123640,.24,.24),this.pivot,[0,-.011,0]);
  // Raised hydrophilic silica caps on a lower-wetting PTFE-like substrate.
  const bumpGeometry=new THREE.SphereGeometry(.0115,14,10);const count=112*112;this.bumpCount=count;const bumps=new THREE.InstancedMesh(bumpGeometry,physical(MATERIALS.silica.color,.21),count);const dummy=new THREE.Object3D();let index=0;for(let ix=0;ix<112;ix++)for(let iz=0;iz<112;iz++){dummy.position.set(-1.485+ix*2.97/111,.007,-1.485+iz*2.97/111);dummy.scale.set(1,.46,1);dummy.updateMatrix();bumps.setMatrixAt(index++,dummy.matrix);}bumps.instanceMatrix.needsUpdate=true;bumps.castShadow=false;this.pivot.add(bumps);this.bumps=bumps;
  // Fine, metallic edge trims and corner braces.
